@@ -1,0 +1,11 @@
+**
+!Dockerfile
+!server.py
+!structured_entries.py
+!index.html
+!*.pdf
+!docker/
+!docker/entrypoint.py
+!docker/seed/
+!docker/seed/genetics_reference.db
+!docker/seed/structured_entries.json

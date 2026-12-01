@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Base de Datos Genética Clínica</title>
+    <style>
+        :root {
+            --primary: #1a5276;
+            --primary-light: #2980b9;
+            --secondary: #148f77;
+            --accent: #d4ac0d;
+            --bg: #f0f2f5;
+            --sidebar-bg: #ffffff;
+            --text: #2c3e50;
+            --text-light: #7f8c8d;
+            --border: #e0e0e0;
+            --hover: #ecf0f1;
+            --shadow: 0 2px 12px rgba(0,0,0,0.08);
+            --radius: 10px;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.6;
+        }
+
+        /* Header */
+        .header {
+            background: linear-gradient(135deg, var(--primary), var(--primary-light));
+            color: white;
+            padding: 0 1.5rem;
+            height: 56px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            position: fixed;
+            top: 0; left: 0; right: 0;
+            z-index: 100;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+        }
+
+        .header h1 {
+            font-size: 1.15rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .header-stats {
+            display: flex;
+            gap: 1.2rem;
+            font-size: 0.8rem;
+            opacity: 0.9;
+        }
+
+        .header-stat { display: flex; align-items: center; gap: 0.3rem; }
+
+        /* Layout */
+        .layout {
+            display: flex;
+            margin-top: 56px;
+            min-height: calc(100vh - 56px);
+        }
+
+        /* Sidebar */
+        .sidebar {
+            width: 340px;
+            background: var(--sidebar-bg);
+            border-right: 1px solid var(--border);
+            overflow-y: auto;
+            position: fixed;
+            top: 56px;
+            bottom: 0;
+            left: 0;
+            padding: 1rem;
+            transition: transform 0.3s ease;
+            z-index: 50;
+        }
+
+        .sidebar.collapsed { transform: translateX(-100%); }
+
+        /* Search */
+        .search-box { position: relative; margin-bottom: 1rem; }
+
+        .search-box input {
+            width: 100%;
+            padding: 0.65rem 0.8rem 0.65rem 2.4rem;
+            border: 2px solid var(--border);
+            border-radius: var(--radius);
+            font-size: 0.9rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .search-box input:focus { border-color: var(--primary-light); }
+
+        .search-box::before {
+            content: "🔍";
+            position: absolute;
+            left: 0.75rem;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 0.95rem;
+        }
+
+        .search-results {
+            position: absolute;
+            top: 100%;
+            left: 0; right: 0;
+            background: white;
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            max-height: 380px;
+            overflow-y: auto;
+            z-index: 200;
+            display: none;
+        }
+
+        .search-results.active { display: block; }
+
+        .search-result-item {
+            padding: 0.7rem 0.9rem;
+            border-bottom: 1px solid var(--border);
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+
+        .search-result-item:hover { background: var(--hover); }
+        .search-result-item:last-child { border-bottom: none; }
+
+        .search-result-title {
+            font-weight: 600;
+            color: var(--primary);
+            font-size: 0.9rem;
+            margin-bottom: 0.15rem;
+        }
+
+        .search-result-excerpt {
+            font-size: 0.8rem;
+            color: var(--text-light);
+            line-height: 1.4;
+        }
+
+        .search-result-book {
+            font-size: 0.72rem;
+            color: var(--secondary);
+            margin-top: 0.25rem;
+        }
+
+        /* Navigation tree */
+        .nav-section { margin-bottom: 0.5rem; }
+
+        .nav-header {
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+            padding: 0.55rem 0.6rem;
+            background: var(--primary);
+            color: white;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.85rem;
+            user-select: none;
+            transition: background 0.2s;
+        }
+
+        .nav-header:hover { background: var(--primary-light); }
+
+        .nav-toggle { transition: transform 0.2s; font-size: 0.7rem; }
+        .nav-toggle.expanded { transform: rotate(90deg); }
+
+        .nav-count {
+            margin-left: auto;
+            background: rgba(255,255,255,0.2);
+            padding: 0.08rem 0.45rem;
+            border-radius: 10px;
+            font-size: 0.7rem;
+        }
+
+        .nav-tree { margin-left: 0.7rem; display: none; }
+        .nav-tree.expanded { display: block; }
+
+        .nav-item {
+            padding: 0.45rem 0.6rem;
+            margin: 0.15rem 0;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.83rem;
+            transition: all 0.15s;
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+
+        .nav-item:hover { background: var(--hover); color: var(--primary); }
+        .nav-item.active { background: var(--primary-light); color: white; }
+
+        /* Main content */
+        .main {
+            margin-left: 340px;
+            flex: 1;
+            padding: 1.5rem 2rem;
+            max-width: calc(100% - 340px);
+            transition: margin-left 0.3s ease;
+        }
+
+        .main.expanded { margin-left: 0; max-width: 100%; }
+
+        .content-card {
+            background: white;
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            padding: 1.8rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .content-header {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            margin-bottom: 1.2rem;
+            padding-bottom: 0.8rem;
+            border-bottom: 2px solid var(--border);
+        }
+
+        .content-title {
+            font-size: 1.4rem;
+            color: var(--primary);
+            margin-bottom: 0.4rem;
+        }
+
+        .content-meta {
+            display: flex;
+            gap: 0.8rem;
+            font-size: 0.82rem;
+            color: var(--text-light);
+            flex-wrap: wrap;
+        }
+
+        .content-tag {
+            display: inline-block;
+            padding: 0.15rem 0.55rem;
+            background: var(--hover);
+            border-radius: 10px;
+            font-size: 0.78rem;
+            color: var(--primary);
+        }
+
+        .content-body {
+            line-height: 1.65;
+            white-space: normal;
+            font-size: 0.92rem;
+        }
+        .content-body p { margin: 0 0 0.8rem; }
+        .content-body h3, .content-body h4 { line-height: 1.35; color: var(--secondary); }
+        .content-body h3 { font-size: 1.06rem; margin: 1.35rem 0 0.5rem; }
+        .content-body h4 { font-size: 0.97rem; margin: 1rem 0 0.4rem; }
+        .content-body ul { padding-left: 1.5rem; margin: 0.35rem 0 0.8rem; }
+        .content-body ul ul { margin: 0.2rem 0; }
+        .content-body li { margin: 0.25rem 0; }
+        .content-body li.numbered { list-style: none; }
+        .content-body .source-excerpt { font-size: 0.84rem; color: var(--text-light); }
+        .source-material { margin: 0.7rem 0; border-left: 2px solid var(--border); padding-left: 0.75rem; }
+        .source-material summary { cursor: pointer; color: var(--text-light); font-size: 0.82rem; }
+        .source-material[open] summary { margin-bottom: 0.5rem; }
+        .source-note { margin: 0 0 1.2rem; padding: 0.7rem 0.85rem;
+                       border-left: 3px solid var(--secondary); background: var(--bg); }
+        .source-note a { color: var(--secondary); font-weight: 600; }
+
+        .section-divider {
+            margin: 1.2rem 0;
+            padding: 0.4rem 0;
+            border-top: 1px dashed var(--border);
+        }
+
+        .subsection { margin: 0.8rem 0; }
+
+        .subsection-title {
+            font-weight: 600;
+            color: var(--secondary);
+            margin-bottom: 0.3rem;
+            font-size: 1.05rem;
+        }
+
+        /* Welcome screen */
+        .welcome { text-align: center; padding: 3rem 1rem; }
+
+        .welcome-icon { font-size: 3.5rem; margin-bottom: 0.8rem; }
+
+        .welcome h2 {
+            font-size: 1.8rem;
+            color: var(--primary);
+            margin-bottom: 0.8rem;
+        }
+
+        .welcome p {
+            color: var(--text-light);
+            max-width: 550px;
+            margin: 0 auto 2rem;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+            gap: 1rem;
+            margin-top: 2rem;
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, var(--primary), var(--primary-light));
+            color: white;
+            padding: 1.3rem;
+            border-radius: var(--radius);
+            text-align: center;
+        }
+
+        .stat-number { font-size: 1.8rem; font-weight: 700; }
+        .stat-label { font-size: 0.85rem; opacity: 0.9; }
+
+        /* Breadcrumb */
+        .breadcrumb {
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+            margin-bottom: 1rem;
+            font-size: 0.85rem;
+            color: var(--text-light);
+            flex-wrap: wrap;
+        }
+
+        .breadcrumb-item {
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+
+        .breadcrumb-item:hover { color: var(--primary); }
+        .breadcrumb-separator { color: var(--border); }
+
+        /* Loading */
+        .loading { text-align: center; padding: 3rem; color: var(--text-light); }
+
+        .spinner {
+            display: inline-block;
+            width: 36px; height: 36px;
+            border: 3px solid var(--border);
+            border-top-color: var(--primary);
+            border-radius: 50%;
+            animation: spin 0.7s linear infinite;
+            margin-bottom: 0.8rem;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* Toggle sidebar button */
+        .toggle-sidebar {
+            background: none; border: none; color: white;
+            font-size: 1.3rem; cursor: pointer; padding: 0.2rem; margin-right: 0.8rem;
+        }
+
+        /* Entry list */
+        .entry-list { display: flex; flex-direction: column; gap: 0.4rem; }
+
+        .entry-item {
+            padding: 0.9rem 1rem;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.15s;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .entry-item:hover {
+            background: var(--hover);
+            border-color: var(--primary-light);
+            transform: translateY(-1px);
+        }
+
+        .entry-item-title { font-weight: 600; color: var(--text); font-size: 0.92rem; }
+        .entry-item-meta { font-size: 0.78rem; color: var(--text-light); margin-top: 0.2rem; }
+
+        /* Chapter cards grid */
+        .chapter-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+            gap: 1rem;
+        }
+
+        .chapter-card {
+            background: white;
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 1.2rem;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .chapter-card:hover {
+            box-shadow: var(--shadow);
+            border-color: var(--primary-light);
+            transform: translateY(-2px);
+        }
+
+        .chapter-card h3 { color: var(--primary); margin-bottom: 0.4rem; font-size: 0.95rem; }
+        .chapter-card .count { font-size: 0.82rem; color: var(--text-light); }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .sidebar { transform: translateX(-100%); }
+            .sidebar.mobile-open { transform: translateX(0); }
+            .main { margin-left: 0; max-width: 100%; padding: 1rem; }
+            .header h1 { font-size: 0.95rem; }
+            .header-stats { display: none; }
+        }
+
+        ::-webkit-scrollbar { width: 7px; }
+        ::-webkit-scrollbar-track { background: var(--bg); }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--text-light); }
+
+        @media print {
+            .header, .sidebar { display: none; }
+            .main { margin-left: 0; max-width: 100%; }
+        }
+
+        mark { background: #fff3cd; padding: 0 2px; border-radius: 2px; }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <div class="header">
+        <div style="display:flex;align-items:center;">
+            <button class="toggle-sidebar" onclick="toggleSidebar()">☰</button>
+            <h1>🧬 Base de Datos de Genética Clínica</h1>
+        </div>
+        <div class="header-stats" id="headerStats">
+            <div class="header-stat">📊 Cargando...</div>
+        </div>
+    </div>
+
+    <!-- Layout -->
+    <div class="layout">
+        <!-- Sidebar -->
+        <div class="sidebar" id="sidebar">
+            <div class="search-box">
+                <input type="text" id="searchInput" placeholder="Buscar..." autocomplete="off">
+                <div class="search-results" id="searchResults"></div>
+            </div>
+            <div id="navigation"></div>
+        </div>
+
+        <!-- Main Content -->
+        <div class="main" id="mainContent">
+            <div class="welcome" id="welcomeScreen">
+                <div class="welcome-icon">🧬</div>
+                <h2>Genética Clínica y Genómica</h2>
+                <p>Referencia clínica procedente de dos libros especializados. Explora por capítulos o usa el buscador.</p>
+                
+                <div class="stats-grid" id="statsGrid">
+                    <div class="stat-card">
+                        <div class="stat-number" id="statEntries">-</div>
+                        <div class="stat-label">Entradas</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-number" id="statBooks">-</div>
+                        <div class="stat-label">Libros</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-number" id="statCategories">-</div>
+                        <div class="stat-label">Categorías</div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="contentArea" style="display:none;"></div>
+        </div>
+    </div>
+
+    <script>
+        let currentBook = null;
+        let searchTimeout = null;
+
+        // ─── API calls ───
+        async function api(endpoint) {
+            const response = await fetch(endpoint);
+            return response.json();
+        }
+
+        // ─── Initialize ───
+        async function init() {
+            try {
+                const [booksData, statsData] = await Promise.all([
+                    api('/api/books'),
+                    api('/api/stats')
+                ]);
+
+                updateHeaderStats(statsData);
+                updateWelcomeStats(statsData);
+                renderNavigation(booksData.books);
+            } catch (error) {
+                console.error('Error initializing:', error);
+                document.getElementById('welcomeScreen').innerHTML = `
+                    <div style="color:red;text-align:center;padding:2rem;">
+                        <h3>Error al cargar la base de datos</h3>
+                        <p>Asegúrate de que el servidor esté ejecutándose: <code>python3 server.py</code></p>
+                    </div>`;
+            }
+        }
+
+        function updateHeaderStats(stats) {
+            const container = document.getElementById('headerStats');
+            container.innerHTML = `
+                <div class="header-stat">📊 ${stats.total_entries} entradas</div>
+                <div class="header-stat">📚 ${stats.total_books} libros</div>
+                <div class="header-stat">🔎 ${stats.fts_entries} indexadas</div>`;
+        }
+
+        function updateWelcomeStats(stats) {
+            document.getElementById('statEntries').textContent = stats.total_entries.toLocaleString();
+            document.getElementById('statBooks').textContent = stats.total_books;
+            document.getElementById('statCategories').textContent = stats.top_categories.length;
+        }
+
+        // ─── Navigation ───
+        async function renderNavigation(books) {
+            const nav = document.getElementById('navigation');
+            let html = '';
+
+            for (const book of books) {
+                const chapters = await api(`/api/book/${book.id}/chapters`);
+                html += `
+                    <div class="nav-section">
+                        <div class="nav-header" onclick="toggleNavSection(this)">
+                            <span class="nav-toggle">▶</span>
+                            <span>${truncate(book.name, 35)}</span>
+                            <span class="nav-count">${chapters.chapters.length}</span>
+                        </div>
+                        <div class="nav-tree">
+                            ${chapters.chapters.map(ch => `
+                                <div class="nav-item" 
+                                     onclick="loadChapter(${book.id}, ${ch.id}, '${escapeHtml(ch.title)}')"
+                                     data-chapter-id="${ch.id}">
+                                    📖 ${truncate(ch.title, 30)}
+                                    <span style="margin-left:auto;font-size:0.75rem;color:#999;">${ch.children_count}</span>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>`;
+            }
+
+            nav.innerHTML = html;
+        }
+
+        function toggleNavSection(header) {
+            const tree = header.nextElementSibling;
+            const toggle = header.querySelector('.nav-toggle');
+            tree.classList.toggle('expanded');
+            toggle.classList.toggle('expanded');
+        }
+
+        // ─── Load chapter (list entries) ───
+        async function loadChapter(bookId, chapterId, chapterTitle) {
+            highlightNavItem(chapterId);
+            
+            const children = await api(`/api/chapter/${chapterId}/entries`);
+            showContentArea();
+            
+            const content = document.getElementById('contentArea');
+            content.innerHTML = `
+                <div class="breadcrumb">
+                    <span class="breadcrumb-item" onclick="goHome()">🏠 Inicio</span>
+                    <span class="breadcrumb-separator">›</span>
+                    <span>${escapeHtml(getBookName(bookId))}</span>
+                    <span class="breadcrumb-separator">›</span>
+                    <span>${escapeHtml(chapterTitle)}</span>
+                </div>
+                
+                <div class="content-card">
+                    <div class="content-header">
+                        <div>
+                            <h2 class="content-title">${escapeHtml(chapterTitle)}</h2>
+                            <div class="content-meta">
+                                <span class="content-tag">${children.entries.length} entradas</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    ${children.entries.length > 0 ? `
+                        <div class="entry-list">
+                            ${children.entries.map(entry => `
+                                <div class="entry-item" onclick="loadEntry(${entry.id})">
+                                    <div>
+                                        <div class="entry-item-title">${escapeHtml(entry.title)}</div>
+                                        <div class="entry-item-meta">${entry.page_ref || ''} · ${formatNumber(entry.content_length)} chars</div>
+                                    </div>
+                                    <span style="font-size:1.1rem;color:var(--primary-light);">→</span>
+                                </div>
+                            `).join('')}
+                        </div>
+                    ` : '<div class="loading"><p>Sin contenido disponible</p></div>'}
+                </div>`;
+        }
+
+        // ─── Load entry (full detail) ───
+        async function loadParentChapter(bookId, parentId) {
+            const data = await api(`/api/entry/${parentId}`);
+            if (data.entry) await loadChapter(bookId, parentId, data.entry.title);
+        }
+
+        async function loadEntry(entryId) {
+            const entry = await api(`/api/entry/${entryId}`);
+            if (!entry.entry) return;
+            
+            const e = entry.entry;
+            showContentArea();
+            
+            // Source-derived semantic blocks preserve paragraphs and heading levels.
+            const parsedContent = e.structured_content
+                ? renderStructuredContent(e.structured_content)
+                : `<p>${escapeHtml(e.content || '').replace(/\n+/g, ' ')}</p>`;
+
+            // Get parent breadcrumb info
+            const parentInfo = e.parent_id ? await api(`/api/entry/${e.parent_id}`) : null;
+            const parentTitle = parentInfo?.entry?.title || '';
+
+            document.getElementById('contentArea').innerHTML = `
+                <div class="breadcrumb">
+                    <span class="breadcrumb-item" onclick="goHome()">🏠 Inicio</span>
+                    <span class="breadcrumb-separator">›</span>
+                    <span class="breadcrumb-item" onclick="loadBookByEntry(${e.book_id})">${getBookName(e.book_id)}</span>
+                    <span class="breadcrumb-separator">›</span>
+                    ${parentTitle ? `<span class="breadcrumb-item" onclick="loadParentChapter(${e.book_id}, ${e.parent_id})">${escapeHtml(parentTitle)}</span><span class="breadcrumb-separator">›</span>` : ''}
+                    <span>${escapeHtml(e.title)}</span>
+                </div>
+                
+                <div class="content-card">
+                    <div class="content-header">
+                        <div>
+                            <h2 class="content-title">${escapeHtml(e.title)}</h2>
+                            <div class="content-meta">
+                                <span class="content-tag">${escapeHtml(e.category || '')}</span>
+                                <span>📄 ${e.pdf_start ? `PDF ${e.pdf_start}${e.pdf_end !== e.pdf_start ? '–' + e.pdf_end : ''}` : escapeHtml(e.page_ref || '')}</span>
+                                <span>📑 Libro ${e.book_id}</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="content-body">
+                        ${e.source_url ? `<a href="${escapeHtml(e.source_url)}" target="_blank" rel="noopener">📄 PDF original</a>` : ''}
+                        ${parsedContent}
+                    </div>
+                </div>
+                
+                ${e.children_count > 0 ? `
+                    <div class="content-card">
+                        <h3 style="margin-bottom:0.8rem;">Subentradas (${e.children_count})</h3>
+                        <div class="entry-list" id="subentries"></div>
+                    </div>
+                ` : ''}`;
+
+            // Load sub-entries if any
+            if (e.children_count > 0) {
+                const children = await api(`/api/entry/${entryId}/children`);
+                const subDiv = document.getElementById('subentries');
+                if (subDiv && children.children.length > 0) {
+                    subDiv.innerHTML = children.children.map(child => `
+                        <div class="entry-item" onclick="loadEntry(${child.id})">
+                            <div>
+                                <div class="entry-item-title">${escapeHtml(child.title)}</div>
+                                <div class="entry-item-meta">${child.page_ref || ''}</div>
+                            </div>
+                            <span style="font-size:1.1rem;color:var(--primary-light);">→</span>
+                        </div>
+                    `).join('');
+                }
+            }
+        }
+
+        // ─── Search ───
+        async function performSearch(query) {
+            if (!query || query.length < 2) {
+                document.getElementById('searchResults').classList.remove('active');
+                return;
+            }
+
+            try {
+                const data = await api(`/api/search?q=${encodeURIComponent(query)}&limit=8`);
+                const resultsDiv = document.getElementById('searchResults');
+                
+                if (data.results.length === 0) {
+                    resultsDiv.innerHTML = '<div style="padding:1rem;text-align:center;color:#999;">Sin resultados</div>';
+                } else {
+                    resultsDiv.innerHTML = data.results.map(result => `
+                        <div class="search-result-item" 
+                             onclick="loadEntry(${result.id}); document.getElementById('searchResults').classList.remove('active');">
+                            <div class="search-result-title">${highlightMatch(result.title, query)}</div>
+                            <div class="search-result-excerpt">${escapeHtml(result.excerpt)}...</div>
+                            <div class="search-result-book">${escapeHtml(result.book_name)} · ${result.page_ref || ''}</div>
+                        </div>
+                    `).join('');
+                }
+                
+                resultsDiv.classList.add('active');
+            } catch (error) {
+                console.error('Search error:', error);
+            }
+        }
+
+        function highlightMatch(text, query) {
+            const regex = new RegExp(`(${query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
+            return escapeHtml(text).replace(regex, '<mark>$1</mark>');
+        }
+
+        // ─── Utilities ───
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const main = document.getElementById('mainContent');
+            sidebar.classList.toggle('collapsed');
+            main.classList.toggle('expanded');
+        }
+
+        function showContentArea() {
+            document.getElementById('welcomeScreen').style.display = 'none';
+            document.getElementById('contentArea').style.display = 'block';
+        }
+
+        function goHome() {
+            document.getElementById('welcomeScreen').style.display = 'block';
+            document.getElementById('contentArea').style.display = 'none';
+            clearActiveStates();
+        }
+
+        function highlightNavItem(chapterId) {
+            document.querySelectorAll('.nav-item').forEach(el => {
+                el.classList.remove('active');
+                if (el.dataset.chapterId == chapterId) {
+                    el.classList.add('active');
+                }
+            });
+        }
+
+        function clearActiveStates() {
+            document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+        }
+
+        function getBookName(bookId) {
+            const names = { 1: 'Oxford Clinical Genetics', 2: 'The Bedside Dysmorphologist' };
+            return names[bookId] || 'Libro';
+        }
+
+        function loadBookByEntry(bookId) {
+            // Navigate to first chapter of this book
+            api(`/api/book/${bookId}/chapters`).then(data => {
+                if (data.chapters.length > 0) {
+                    loadChapter(bookId, data.chapters[0].id, data.chapters[0].title);
+                }
+            });
+        }
+
+        function truncate(str, len) {
+            return str && str.length > len ? str.substring(0, len) + '...' : str || '';
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        function renderStructuredContent(blocks) {
+            const root = document.createElement('div');
+            let lists = [];
+            let sourceGroup = null;
+            for (const block of blocks) {
+                if (!block || !block.text) continue;
+                if (block.type === 'source_text') {
+                    lists = [];
+                    if (!sourceGroup) {
+                        sourceGroup = document.createElement('details');
+                        sourceGroup.className = 'source-material';
+                        const summary = document.createElement('summary');
+                        summary.textContent = 'Texto complementario: figuras, tablas o referencias';
+                        sourceGroup.appendChild(summary);
+                        root.appendChild(sourceGroup);
+                    }
+                    const p = document.createElement('p');
+                    p.className = 'source-excerpt';
+                    p.textContent = block.text;
+                    sourceGroup.appendChild(p);
+                    continue;
+                }
+                sourceGroup = null;
+                if (block.type === 'list_item') {
+                    let depth = Math.max(0, Math.min(3, Number(block.depth) || 0));
+                    depth = Math.min(depth, lists.length);
+                    lists = lists.slice(0, depth + 1);
+                    while (lists.length <= depth) {
+                        const ul = document.createElement('ul');
+                        const parent = lists.length ? lists[lists.length - 1].lastElementChild : root;
+                        if (!parent) break;
+                        parent.appendChild(ul);
+                        lists.push(ul);
+                    }
+                    if (!lists.length) continue;
+                    const li = document.createElement('li');
+                    li.textContent = block.text;
+                    if (/^\(\d+\)/.test(block.text)) li.className = 'numbered';
+                    lists[lists.length - 1].appendChild(li);
+                } else {
+                    lists = [];
+                    const tag = block.type === 'heading' ? (block.level === 3 ? 'h4' : 'h3') : 'p';
+                    const element = document.createElement(tag);
+                    element.textContent = block.text;
+                    root.appendChild(element);
+                }
+            }
+            return root.innerHTML;
+        }
+
+        function formatText(text) {
+            if (!text) return '';
+            return escapeHtml(text).replace(/\n+/g, ' ');
+        }
+
+        function formatNumber(n) {
+            if (!n) return '0';
+            return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+        }
+
+        // ─── Event listeners ───
+        document.getElementById('searchInput').addEventListener('input', (e) => {
+            clearTimeout(searchTimeout);
+            searchTimeout = setTimeout(() => performSearch(e.target.value), 300);
+        });
+
+        document.getElementById('searchInput').addEventListener('focus', () => {
+            if (document.getElementById('searchResults').children.length > 0) {
+                document.getElementById('searchResults').classList.add('active');
+            }
+        });
+
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('.search-box')) {
+                document.getElementById('searchResults').classList.remove('active');
+            }
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === '/' && !e.target.closest('input')) {
+                e.preventDefault();
+                document.getElementById('searchInput').focus();
+            }
+            if (e.key === 'Escape') {
+                document.getElementById('searchResults').classList.remove('active');
+                document.getElementById('searchInput').blur();
+            }
+        });
+
+        // Start
+        init();
+    </script>
+</body>
+</html>
